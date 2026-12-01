@@ -3273,6 +3273,12 @@ function validerFichePDF(forceBypassWarning = false) {
   const driveSubFolder = meta.supportLabel;
   sendPdfToDrive(driveSubFolder, dateVal, typeCtrl, equipe, pdfHtml, driveParentFolder);
 
+  // Remise à zéro automatique de la fiche courante après validation
+  checkStates[currentFicheId] = {};
+  renderFicheSelector();
+  renderChecklist();
+  persistState(false);
+
   const noticeBox = document.getElementById('verifConfirmNoticeBox');
   if (hasAnyWarning) {
     noticeBox.style.background = '#fff7ed';
