@@ -865,7 +865,7 @@
         </div>
         <div>
           <label>Date de vérification</label>
-          <input type="date" id="dateVerif" onchange="autoDetectControlFromPlanning(true)" />
+          <input type="date" id="dateVerif" onchange="onDateVerifChange()" />
         </div>
         <div>
           <label>Type de contrôle (auto selon planning)</label>
@@ -993,11 +993,14 @@
           <div class="kpi-row" id="kitsKpiRow"></div>
 
           <div style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:14px;">
-            <strong style="display:block; margin-bottom:8px; font-size:0.92rem;">➕ Ajouter un Kit ou Sac ASU en stock / à bord</strong>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+              <strong style="font-size:0.92rem;">📦 Réception d'un lot en Stock Tampon (puis affectation / échange guidé)</strong>
+              <small style="color:var(--muted);">Chaque lot réceptionné entre d'abord en <strong>Stock Tampon</strong>.</small>
+            </div>
             <div class="meta-grid">
               <div>
                 <label>Nom du Kit / Sac</label>
-                <input type="text" id="newKitNom" list="kitsSuggestList" placeholder="Ex: Sac ASU, Kit arrêt cardiaque..." />
+                <input type="text" id="newKitNom" list="kitsSuggestList" placeholder="Ex: Kit arrêt cardiaque, Sac ASU..." />
                 <datalist id="kitsSuggestList">
                   <option value="Sac ASU"></option>
                   <option value="Kit arrêt cardiaque"></option>
@@ -1017,10 +1020,6 @@
                 </datalist>
               </div>
               <div>
-                <label>Support / Véhicule ou Sac</label>
-                <select id="newKitEmplacement"></select>
-              </div>
-              <div>
                 <label>Numéro de Lot</label>
                 <input type="text" id="newKitLot" placeholder="Ex: LOT-2026-A4" />
               </div>
@@ -1029,10 +1028,34 @@
                 <input type="date" id="newKitDate" />
               </div>
               <div>
-                <label>Quantité</label>
+                <label>Quantité reçue</label>
                 <div style="display:flex; gap:6px;">
                   <input type="number" id="newKitQte" value="1" min="1" style="width:74px;" />
-                  <button class="btn btn-primary" style="flex:1;" onclick="addKitLot()">+ Ajouter</button>
+                  <button class="btn btn-primary" style="flex:1;" onclick="addKitLot()">+ Réceptionner en stock</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="guidedPlacementBanner" style="display:none; margin-top:12px; background:#eff6ff; border:2px solid #60a5fa; border-radius:10px; padding:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                <div>
+                  <strong style="color:#1e3a8a; font-size:0.94rem;">🎯 Lot réceptionné en Stock Tampon : <span id="gpLotSummary"></span></strong>
+                  <div id="gpSuggestedText" style="font-size:0.83rem; color:#1e40af; margin-top:2px;"></div>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" onclick="dismissGuidedPlacement()">Garder en Stock Tampon</button>
+              </div>
+              <div class="meta-grid">
+                <div>
+                  <label>Support cible</label>
+                  <select id="gpSupportSelect" onchange="onGuidedSupportChange()"></select>
+                </div>
+                <div>
+                  <label>Rangement / Emplacement cible</label>
+                  <select id="gpDetailSelect"></select>
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; grid-column: span 2;">
+                  <button type="button" class="btn btn-ok btn-sm" style="flex:1;" onclick="applyGuidedPlacement(false)">📍 Placer dans ce rangement</button>
+                  <button type="button" class="btn btn-primary btn-sm" style="flex:1;" id="gpSwapBtn" onclick="applyGuidedPlacement(true)">🔄 Échanger avec l'existant (ancien → Stock)</button>
                 </div>
               </div>
             </div>
@@ -1121,22 +1144,26 @@
       <div id="admin-sub-plan" style="display:none;">
         <div class="card">
           <h3 style="margin-top:0;">📅 Génération & Gestion du Planning des 4 Équipes</h3>
-          <p style="font-size:0.84rem; color:var(--muted);">Bascule automatiquement les fiches en <strong>MENSUEL</strong> ou <strong>HEBDOMADAIRE</strong> selon l'équipe sélectionnée. Vous pouvez générer le mois automatiquement ou réaffecter manuellement un contrôle d'une équipe à une autre.</p>
+          <p style="font-size:0.84rem; color:var(--muted);">
+            Repère de rotation : <strong>vendredi 4 décembre 2026 = Équipe 4</strong> (rotation chaque vendredi : Éq. 4 → Éq. 1 → Éq. 2 → Éq. 3, avec tolérance si décalage de date). Les contrôles <strong>MENSUELS</strong> tournent chaque mois de façon équitable, de préférence <strong>par véhicule (VSAV + Sac ensemble)</strong>.
+          </p>
           <div class="meta-grid" style="margin-bottom:14px; background:#f8fafc; padding:10px; border-radius:8px; border:1px solid var(--border);">
             <div>
               <label>Mois concerné</label>
               <input type="month" id="genPlanMonth" onchange="renderPlanningView()" />
             </div>
             <div>
-              <label>Mode de répartition</label>
+              <label>Mode mensuel & rotation</label>
               <select id="genPlanMode">
-                <option value="equilibre">Équilibré (1 mensuelle par équipe + rotation hebdo)</option>
-                <option value="groupe">Groupé (toutes les mensuelles sur 1 équipe tournante)</option>
+                <option value="vehicule_groupe">Par véhicule (VSAV + Sac ensemble) — tournant chaque mois</option>
+                <option value="equilibre">Équilibré (1 fiche mensuelle par équipe + rotation hebdo)</option>
+                <option value="groupe">Groupé (toutes les mensuelles sur l'équipe du mois)</option>
               </select>
             </div>
             <div>
-              <label>Équipe de tête pour ce mois</label>
+              <label>Équipe mensuelle de référence (auto si vide)</label>
               <select id="genPlanStartTeam">
+                <option value="auto">Automatique (selon mois & repère 04/12 = Éq. 4)</option>
                 <option value="0">Équipe 1</option>
                 <option value="1">Équipe 2</option>
                 <option value="2">Équipe 3</option>
@@ -1315,17 +1342,68 @@
           <div id="vehiclesConfigList" class="meta-grid"></div>
         </div>
 
-        <!-- Bloc B : Liste des Pompiers du CIS Rieumes -->
+        <!-- Bloc B : Gestion structurée des Agents du CIS Rieumes -->
         <div class="card">
-          <h3 style="margin-top:0;">👨‍🚒 Liste des Pompiers du CIS Rieumes (Vérificateurs rapides)</h3>
-          <p style="font-size:0.84rem; color:var(--muted);">
-            Cette liste s'affiche en sélection rapide sur mobile lors des vérifications (tout en laissant la saisie libre possible). Synchronisée avec Firebase.
-          </p>
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-            <input type="text" id="newPompierNameInput" placeholder="Ex: Dupuis Jean (Éq. 2)..." style="flex:1; min-width:220px;" onkeydown="if(event.key==='Enter') addPompierToRegistry()" />
-            <button class="btn btn-ok" onclick="addPompierToRegistry()">+ Ajouter à la liste</button>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div>
+              <h3 style="margin:0;">👨‍🚒 Gestion des Agents du CIS Rieumes</h3>
+              <small style="color:var(--muted);">Fiche agent structurée (Nom, Prénom, Équipe de garde, Grade/Fonction) pour la sélection rapide lors des vérifications.</small>
+            </div>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <select id="filterAgentsEquipe" style="width:auto; min-height:36px; padding:4px 8px; font-size:0.82rem;" onchange="renderAgentsTable()">
+                <option value="ALL">Toutes les équipes</option>
+                <option value="Équipe 1">Équipe 1</option>
+                <option value="Équipe 2">Équipe 2</option>
+                <option value="Équipe 3">Équipe 3</option>
+                <option value="Équipe 4">Équipe 4</option>
+                <option value="Hors équipe / Transversal">Hors équipe / Transversal</option>
+              </select>
+            </div>
           </div>
-          <div id="pompiersRegistryChips" class="verif-chips"></div>
+
+          <div style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:12px;">
+            <div class="meta-grid">
+              <div>
+                <label>Nom</label>
+                <input type="text" id="newAgentNom" placeholder="Ex: BASQUE" onkeydown="if(event.key==='Enter') addAgentStructured()" />
+              </div>
+              <div>
+                <label>Prénom</label>
+                <input type="text" id="newAgentPrenom" placeholder="Ex: Laurent" onkeydown="if(event.key==='Enter') addAgentStructured()" />
+              </div>
+              <div>
+                <label>Équipe de garde</label>
+                <select id="newAgentEquipe">
+                  <option value="Équipe 1">Équipe 1</option>
+                  <option value="Équipe 2">Équipe 2</option>
+                  <option value="Équipe 3">Équipe 3</option>
+                  <option value="Équipe 4">Équipe 4</option>
+                  <option value="Hors équipe / Transversal">Hors équipe / Transversal</option>
+                </select>
+              </div>
+              <div>
+                <label>Grade / Rôle (optionnel)</label>
+                <div style="display:flex; gap:6px;">
+                  <input type="text" id="newAgentGrade" placeholder="Ex: Adj, Sgt, SPV..." onkeydown="if(event.key==='Enter') addAgentStructured()" />
+                  <button class="btn btn-ok" onclick="addAgentStructured()">+ Ajouter</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Agent (Nom Prénom)</th>
+                  <th>Équipe</th>
+                  <th>Grade / Rôle</th>
+                  <th style="width:90px;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="agentsRegistryTbody"></tbody>
+            </table>
+          </div>
         </div>
 
         <!-- Bloc C : Rangements et Articles -->
@@ -1799,6 +1877,8 @@ function init() {
   const todayStr = new Date().toISOString().slice(0, 10);
   const monthStr = todayStr.slice(0, 7);
   document.getElementById('dateVerif').value = todayStr;
+  const eqSel = document.getElementById('equipeSelect');
+  if (eqSel) eqSel.value = getExpectedTeamForDate(todayStr);
   document.getElementById('genPlanMonth').value = monthStr;
 
   FICHES_META.forEach(f => {
@@ -1806,8 +1886,9 @@ function init() {
     if (!openSections[f.id]) openSections[f.id] = { 0: true };
   });
 
+  normalizeAgentsList();
   if (!planningData[monthStr]) {
-    generateMonthPlanData(monthStr, 'equilibre', 0);
+    generateMonthPlanData(monthStr, 'vehicule_groupe', getDefaultMonthlyStartTeamIndexForMonth(monthStr));
   }
 
   syncExpiredKitsToExchangeQueue(false);
@@ -2124,10 +2205,21 @@ function confirmVehicleSwapWizard() {
   alert(`Changement enregistré : ${oldLabel} → ${newLabel} !\nLes prochains PDF seront archivés dans "Historique Vérif VSAV / ${newLabel} / Année / Mois" à côté de ${oldLabel}.`);
 }
 
+function onNewKitSupportChange() {
+  const fid = document.getElementById('newKitEmplacement')?.value || 'stock_tampon';
+  const detSel = document.getElementById('newKitDetailEmplacement');
+  if (!detSel) return;
+  const details = getDetailedEmplacementsForSupport(fid);
+  detSel.innerHTML = details.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+}
+
 function populateSupportSelects() {
   const opts = getSupportsOptions().map(o => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.label)}</option>`).join('');
   const newKitSel = document.getElementById('newKitEmplacement');
-  if (newKitSel) newKitSel.innerHTML = opts;
+  if (newKitSel) {
+    newKitSel.innerHTML = opts;
+    onNewKitSupportChange();
+  }
   const adminFicheSel = document.getElementById('adminFicheSelect');
   if (adminFicheSel) {
     const cur = adminFicheSel.value || currentFicheId;
@@ -2135,39 +2227,152 @@ function populateSupportSelects() {
   }
 }
 
-/* REGISTRE DES POMPIERS DU CIS RIEUMES */
+/* REGISTRE STRUCTURE DES AGENTS DU CIS RIEUMES */
+function normalizeAgentsList() {
+  pompiersRegistry = (pompiersRegistry || []).map((entry, idx) => {
+    if (typeof entry === 'object' && entry !== null) {
+      const nom = (entry.nom || '').trim();
+      const prenom = (entry.prenom || '').trim();
+      const fullName = entry.fullName || [nom, prenom].filter(Boolean).join(' ') || `Agent ${idx + 1}`;
+      return {
+        id: entry.id || ('ag_' + idx),
+        nom,
+        prenom,
+        equipe: entry.equipe || 'Équipe 1',
+        grade: entry.grade || '',
+        fullName
+      };
+    }
+    const str = String(entry || '').trim();
+    const eqMatch = str.match(/\((Éq\.?\s*[1-4]|Équipe\s*[1-4])\)/i);
+    let equipe = 'Équipe 1';
+    if (eqMatch) {
+      const num = eqMatch[1].match(/[1-4]/);
+      if (num) equipe = 'Équipe ' + num[0];
+    }
+    const cleanName = str.replace(/\([^)]*\)/g, '').trim() || str;
+    const parts = cleanName.split(/\s+/);
+    const nom = parts[0] || cleanName;
+    const prenom = parts.slice(1).join(' ');
+    return {
+      id: 'ag_' + idx + '_' + cleanName.toLowerCase().replace(/[^a-z0-9]/g, ''),
+      nom,
+      prenom,
+      equipe,
+      grade: '',
+      fullName: cleanName
+    };
+  });
+}
+
+function getSelectedEquipeAgents() {
+  normalizeAgentsList();
+  const eq = document.getElementById('equipeSelect')?.value || '';
+  const sameTeam = pompiersRegistry.filter(a => a.equipe === eq);
+  const others = pompiersRegistry.filter(a => a.equipe !== eq);
+  return [...sameTeam, ...others];
+}
+
 function renderPompiersDatalist() {
+  normalizeAgentsList();
   const dl = document.getElementById('pompiersDatalist');
   if (!dl) return;
-  dl.innerHTML = pompiersRegistry.map(p => `<option value="${escapeHtml(p)}"></option>`).join('');
+  const ordered = getSelectedEquipeAgents();
+  dl.innerHTML = ordered.map(a => {
+    const label = a.grade ? `${a.fullName} (${a.grade} • ${a.equipe})` : `${a.fullName} (${a.equipe})`;
+    return `<option value="${escapeHtml(a.fullName)}" label="${escapeHtml(label)}"></option>`;
+  }).join('');
 }
 
 function renderPompiersRegistryChips() {
-  const wrap = document.getElementById('pompiersRegistryChips');
-  if (!wrap) return;
-  wrap.innerHTML = pompiersRegistry.map((p, i) => `
-    <span class="chip">👨‍🚒 ${escapeHtml(p)} <button onclick="removePompierFromRegistry(${i})" title="Retirer">×</button></span>
+  renderAgentsTable();
+}
+
+function renderAgentsTable() {
+  normalizeAgentsList();
+  const tbody = document.getElementById('agentsRegistryTbody');
+  if (!tbody) return;
+  const filterEq = document.getElementById('filterAgentsEquipe')?.value || 'ALL';
+  const filtered = pompiersRegistry
+    .map((a, idx) => ({ ...a, idx }))
+    .filter(a => filterEq === 'ALL' || a.equipe === filterEq)
+    .sort((a, b) => a.equipe.localeCompare(b.equipe, 'fr') || a.fullName.localeCompare(b.fullName, 'fr'));
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--muted);">Aucun agent enregistré dans ce filtre.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(a => `
+    <tr>
+      <td><strong>${escapeHtml(a.fullName)}</strong></td>
+      <td>
+        <select style="padding:4px 6px; font-size:0.82rem; min-height:34px;" onchange="updateAgentField(${a.idx}, 'equipe', this.value)">
+          ${['Équipe 1', 'Équipe 2', 'Équipe 3', 'Équipe 4', 'Hors équipe / Transversal'].map(eq =>
+            `<option value="${eq}" ${a.equipe === eq ? 'selected' : ''}>${eq}</option>`
+          ).join('')}
+        </select>
+      </td>
+      <td>
+        <input type="text" value="${escapeHtml(a.grade || '')}" placeholder="Grade / Rôle..." style="padding:4px 8px; min-height:34px;" onchange="updateAgentField(${a.idx}, 'grade', this.value)" />
+      </td>
+      <td style="white-space:nowrap;">
+        <button class="btn btn-outline btn-sm" onclick="removePompierFromRegistry(${a.idx})" title="Supprimer l'agent">🗑️</button>
+      </td>
+    </tr>
   `).join('');
 }
 
-function addPompierToRegistry() {
-  const inp = document.getElementById('newPompierNameInput');
-  const val = inp.value.trim();
-  if (!val) return;
-  if (!pompiersRegistry.some(p => p.toLowerCase() === val.toLowerCase())) {
-    pompiersRegistry.push(val);
-    pompiersRegistry.sort((a, b) => a.localeCompare(b, 'fr'));
+function addAgentStructured() {
+  normalizeAgentsList();
+  const nomInp = document.getElementById('newAgentNom');
+  const prenomInp = document.getElementById('newAgentPrenom');
+  const eqInp = document.getElementById('newAgentEquipe');
+  const gradeInp = document.getElementById('newAgentGrade');
+  const nom = (nomInp.value || '').trim();
+  const prenom = (prenomInp.value || '').trim();
+  const equipe = eqInp.value || 'Équipe 1';
+  const grade = (gradeInp.value || '').trim();
+  const fullName = [nom.toUpperCase(), prenom].filter(Boolean).join(' ').trim();
+  if (!fullName) {
+    alert('Veuillez saisir au moins le nom ou le prénom de l agent.');
+    return;
   }
-  inp.value = '';
+  if (!pompiersRegistry.some(a => a.fullName.toLowerCase() === fullName.toLowerCase())) {
+    pompiersRegistry.push({
+      id: 'ag_' + Date.now(),
+      nom: nom.toUpperCase(),
+      prenom,
+      equipe,
+      grade,
+      fullName
+    });
+  }
+  nomInp.value = '';
+  prenomInp.value = '';
+  gradeInp.value = '';
+  nomInp.focus();
   renderPompiersDatalist();
-  renderPompiersRegistryChips();
+  renderAgentsTable();
+  persistState(true);
+}
+
+function updateAgentField(idx, field, val) {
+  normalizeAgentsList();
+  if (!pompiersRegistry[idx]) return;
+  pompiersRegistry[idx][field] = val.trim();
+  renderPompiersDatalist();
+  renderAgentsTable();
   persistState(true);
 }
 
 function removePompierFromRegistry(idx) {
+  normalizeAgentsList();
+  if (!pompiersRegistry[idx]) return;
+  if (!confirm(`Retirer ${pompiersRegistry[idx].fullName} de la liste des agents ?`)) return;
   pompiersRegistry.splice(idx, 1);
   renderPompiersDatalist();
-  renderPompiersRegistryChips();
+  renderAgentsTable();
   persistState(true);
 }
 
@@ -2446,20 +2651,66 @@ function syncExpiredKitsNow() {
   alert('Vérification des péremptions effectuée : les kits périmés sont placés en "À échanger / commander" et ajoutés au bon de commande.');
 }
 
+// Repère officiel : vendredi 4 décembre 2026 = Équipe 4, puis rotation chaque vendredi : Éq. 4 -> Éq. 1 -> Éq. 2 -> Éq. 3
+const FRIDAY_ROTATION_ANCHOR = new Date('2026-12-04T00:00:00');
+const FRIDAY_ROTATION_TEAMS = ['Équipe 4', 'Équipe 1', 'Équipe 2', 'Équipe 3'];
+
+function getExpectedTeamForDate(dateStr) {
+  const d = new Date((dateStr || new Date().toISOString().slice(0, 10)) + 'T00:00:00');
+  if (isNaN(d.getTime())) return 'Équipe 4';
+  const diffDays = Math.round((d - FRIDAY_ROTATION_ANCHOR) / (1000 * 60 * 60 * 24));
+  // Chaque cycle hebdomadaire démarre le vendredi : regrouper les jours décalés autour du vendredi de la semaine (tolérance -2 à +4 jours)
+  const fridayOffset = Math.floor((diffDays + 2) / 7);
+  const mod = ((fridayOffset % 4) + 4) % 4;
+  return FRIDAY_ROTATION_TEAMS[mod];
+}
+
+function onDateVerifChange() {
+  const dateVal = document.getElementById('dateVerif').value || new Date().toISOString().slice(0, 10);
+  const eqSel = document.getElementById('equipeSelect');
+  if (eqSel) {
+    eqSel.value = getExpectedTeamForDate(dateVal);
+  }
+  autoDetectControlFromPlanning(true);
+}
+
+function getDefaultMonthlyStartTeamIndexForMonth(monthStr) {
+  const parts = String(monthStr || '2026-12').split('-');
+  const y = parseInt(parts[0], 10) || 2026;
+  const m = parseInt(parts[1], 10) || 12;
+  const monthsSinceDec2026 = (y - 2026) * 12 + (m - 12);
+  // Décembre 2026 démarre sur Équipe 4 (index 3 dans EQUIPES), puis tourne équitablement chaque mois
+  const eqIdx = (((3 + monthsSinceDec2026) % 4) + 4) % 4;
+  return eqIdx;
+}
+
 function autoDetectControlFromPlanning(rerender = true) {
   const equipe = document.getElementById('equipeSelect').value;
   const dateVal = document.getElementById('dateVerif').value || new Date().toISOString().slice(0, 10);
   const monthStr = dateVal.slice(0, 7);
   const banner = document.getElementById('planningAutoBanner');
+  const expectedTeam = getExpectedTeamForDate(dateVal);
 
   if (!planningData[monthStr]) {
-    const monthNum = parseInt(monthStr.split('-')[1], 10) || 1;
-    generateMonthPlanData(monthStr, 'equilibre', (monthNum - 1) % 4);
+    generateMonthPlanData(monthStr, 'vehicule_groupe', getDefaultMonthlyStartTeamIndexForMonth(monthStr));
   }
 
   const tasks = (planningData[monthStr] || {})[equipe] || [];
   const matching = tasks.filter(t => t.ficheId === currentFicheId);
   const meta = getFicheById(currentFicheId);
+
+  const shiftBadge = (equipe === expectedTeam)
+    ? `<span class="badge badge-ok">Tour vendredi : ${escapeHtml(expectedTeam)}</span>`
+    : `<span class="badge badge-warn">Décalage ? Tour prévu : ${escapeHtml(expectedTeam)}</span>`;
+
+  const alreadyDoneThisMonth = historiqueList.some(h =>
+    (h.date || '').slice(0, 7) === monthStr &&
+    h.titre === meta.titre &&
+    (h.equipe || '').includes(equipe)
+  );
+  const doneBadge = alreadyDoneThisMonth
+    ? `<span class="badge badge-ok" style="margin-left:4px;">✓ Déjà fait ce mois (${equipe})</span>`
+    : '';
 
   if (matching.length > 0) {
     const hasMensuel = matching.some(t => t.type === 'MENSUEL');
@@ -2468,10 +2719,10 @@ function autoDetectControlFromPlanning(rerender = true) {
     const summaryAll = tasks.map(t => `${getFicheById(t.ficheId).titre} (${t.type === 'MENSUEL' ? 'Mensuel' : 'Hebdo - ' + t.periode})`).join(' • ');
     banner.innerHTML = `
       <div>
-        📅 <strong>Planning ${monthStr} — ${escapeHtml(equipe)} :</strong> Contrôle positionné automatiquement sur <strong>${chosenType}</strong> pour <strong>${escapeHtml(meta.titre)}</strong>.
-        <div style="font-size:0.78rem; margin-top:2px; opacity:0.9;">Assignations du mois pour ${escapeHtml(equipe)} : ${escapeHtml(summaryAll)}</div>
+        📅 <strong>Planning ${monthStr} — ${escapeHtml(equipe)} :</strong> Contrôle positionné sur <strong>${chosenType}</strong> pour <strong>${escapeHtml(meta.titre)}</strong> ${doneBadge}.
+        <div style="font-size:0.78rem; margin-top:2px; opacity:0.9;">Assignations de ${escapeHtml(equipe)} : ${escapeHtml(summaryAll)}</div>
       </div>
-      <span class="badge ${chosenType === 'MENSUEL' ? 'badge-warn' : 'badge-blue'}">${chosenType}</span>
+      <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">${shiftBadge} <span class="badge ${chosenType === 'MENSUEL' ? 'badge-warn' : 'badge-blue'}">${chosenType}</span></div>
     `;
   } else {
     document.getElementById('typeControle').value = 'HEBDOMADAIRE';
@@ -2480,13 +2731,14 @@ function autoDetectControlFromPlanning(rerender = true) {
       : 'Aucune assignation spécifique ce mois';
     banner.innerHTML = `
       <div>
-        📅 <strong>Planning ${monthStr} — ${escapeHtml(equipe)} :</strong> Pas de contrôle mensuel prévu sur cette fiche (positionné sur <strong>HEBDOMADAIRE</strong>).
+        📅 <strong>Planning ${monthStr} — ${escapeHtml(equipe)} :</strong> Contrôle positionné sur <strong>HEBDOMADAIRE</strong> pour <strong>${escapeHtml(meta.titre)}</strong> ${doneBadge}.
         <div style="font-size:0.78rem; margin-top:2px; opacity:0.9;">Assignations de ${escapeHtml(equipe)} : ${escapeHtml(summaryAll)}</div>
       </div>
-      <span class="badge badge-blue">HEBDOMADAIRE</span>
+      <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">${shiftBadge} <span class="badge badge-blue">HEBDOMADAIRE</span></div>
     `;
   }
 
+  renderPompiersDatalist();
   if (rerender) renderChecklist();
 }
 
@@ -2632,7 +2884,10 @@ function getFicheStats(ficheId) {
 }
 
 function toggleSection(si) {
-  openSections[currentFicheId][si] = !openSections[currentFicheId][si];
+  const curMap = openSections[currentFicheId] || {};
+  const willOpen = !curMap[si];
+  // Mode accordéon unique : ouvrir un rangement ferme automatiquement les autres
+  openSections[currentFicheId] = willOpen ? { [si]: true } : {};
   renderChecklist();
 }
 
@@ -2949,6 +3204,11 @@ function renderChecklist() {
               <span class="qte-base-pill">Qté base : ${escapeHtml(it.qteBase || '1')}</span>
               ${isKitAsu ? '<span class="kit-tag">📦 Kit / Sac (N° lot & péremption)</span>' : ''}
               ${showYellow ? '<span class="peremp-tag">⚠️ Case jaune : péremption</span>' : ''}
+              ${(() => {
+                const linkedLots = findMatchingKitLotsForItem(currentFicheId, sec.titre, it.nom);
+                if (!linkedLots.length) return '';
+                return linkedLots.map(ll => `<span class="badge badge-blue" style="margin-top:4px; margin-left:4px;">🏷️ Lot ${escapeHtml(ll.lot)} • Exp. ${escapeHtml(ll.datePeremp)} (${ll.qte})</span>`).join('');
+              })()}
             </div>
             ${it.note ? `<div class="item-note-hint">ℹ️ ${escapeHtml(it.note)}</div>` : ''}
           </div>
@@ -2992,15 +3252,20 @@ function renderChecklist() {
               </div>
             ` : ''}
 
-            ${showYellow ? `
+            ${showYellow ? (() => {
+              const linkedLots = findMatchingKitLotsForItem(currentFicheId, sec.titre, it.nom);
+              const prefillDate = st.perempDate || (linkedLots[0] ? linkedLots[0].datePeremp : '');
+              const prefillLot = st.exchangedLot || (linkedLots[0] ? linkedLots[0].lot : '');
+              return `
               <div class="peremp-box">
+                ${prefillLot ? `<span class="badge badge-neutral">Lot : ${escapeHtml(prefillLot)}</span>` : ''}
                 <strong>📅 Péremption :</strong>
                 <button class="st-btn ${st.perempStatut==='ok'?'active-ok':''}" onclick="setPerempStatut(${si},${ii},'ok')">Date bonne</button>
                 <button class="st-btn ${st.perempStatut==='ko'?'active-ko':''}" onclick="setPerempStatut(${si},${ii},'ko')">Périmé (à échanger)</button>
                 <button class="st-btn ${st.perempStatut==='replaced'?'active-warn':''}" onclick="setPerempStatut(${si},${ii},'replaced')">Périmé → Échangé</button>
-                <input type="date" value="${st.perempDate || ''}" style="width:150px; padding:6px 8px; min-height:38px;" onchange="updateItemField(${si},${ii},'perempDate',this.value)" title="Date de péremption relevée" />
-              </div>
-            ` : ''}
+                <input type="date" value="${prefillDate}" style="width:150px; padding:6px 8px; min-height:38px;" onchange="updateItemField(${si},${ii},'perempDate',this.value)" title="Date de péremption relevée" />
+              </div>`;
+            })() : ''}
 
             ${(showYellow && (st.perempStatut === 'replaced' || st.perempStatut === 'ko')) ? `
               <div class="peremp-resolve-panel">
@@ -3358,10 +3623,234 @@ function getDaysDiff(dateStr) {
   return Math.round((target - today) / (1000 * 60 * 60 * 24));
 }
 
+function syncKitWithInventory(kit) {
+  if (!kit || !kit.ficheId || kit.ficheId === 'stock_tampon') return;
+  const secs = INVENTAIRES[kit.ficheId];
+  if (!secs) return;
+  const normTarget = String(kit.nom || '').trim().toLowerCase();
+  const detTarget = String(kit.detailEmplacement || '').trim().toLowerCase();
+
+  let matchedSecIdx = -1;
+  let matchedItemIdx = -1;
+
+  secs.forEach((sec, si) => {
+    sec.items.forEach((it, ii) => {
+      if (it.isSubTitle || it.isTest) return;
+      if (String(it.nom || '').trim().toLowerCase() === normTarget) {
+        if (matchedSecIdx === -1 || (detTarget && sec.titre.toLowerCase() === detTarget)) {
+          matchedSecIdx = si;
+          matchedItemIdx = ii;
+        }
+      }
+    });
+  });
+
+  // Si un rangement précis est choisi et l'article n'y existe pas encore, l'ajouter automatiquement
+  if (matchedSecIdx === -1 && detTarget) {
+    const targetSecIdx = secs.findIndex(s => s.titre.toLowerCase() === detTarget);
+    if (targetSecIdx !== -1) {
+      secs[targetSecIdx].items.push({
+        nom: kit.nom,
+        qteBase: String(kit.qte || 1),
+        note: `Réceptionné lot ${kit.lot} (exp. ${kit.datePeremp})`,
+        isSubTitle: false,
+        isTest: false,
+        checkPeremption: true
+      });
+      matchedSecIdx = targetSecIdx;
+      matchedItemIdx = secs[targetSecIdx].items.length - 1;
+    }
+  }
+
+  if (matchedSecIdx !== -1 && matchedItemIdx !== -1) {
+    const itemObj = secs[matchedSecIdx].items[matchedItemIdx];
+    itemObj.checkPeremption = true;
+    if (!checkStates[kit.ficheId]) checkStates[kit.ficheId] = {};
+    const key = `${matchedSecIdx}_${matchedItemIdx}`;
+    const prev = checkStates[kit.ficheId][key] || {};
+    const isValidNow = !kit.toExchange && getDaysDiff(kit.datePeremp) >= 0;
+    checkStates[kit.ficheId][key] = {
+      ...prev,
+      perempDate: kit.datePeremp,
+      exchangedLot: kit.lot,
+      perempStatut: isValidNow ? 'ok' : 'ko'
+    };
+  }
+}
+
+function findMatchingKitLotsForItem(ficheId, sectionTitle, itemNom) {
+  const targetNom = String(itemNom || '').trim().toLowerCase();
+  const targetSec = String(sectionTitle || '').trim().toLowerCase();
+  return kitsTracking.filter(k => {
+    if (String(k.nom || '').trim().toLowerCase() !== targetNom) return false;
+    const kFid = supportToFicheId(k.ficheId || k.emplacement);
+    if (kFid !== ficheId) return false;
+    if (!k.detailEmplacement || !targetSec) return true;
+    return k.detailEmplacement.toLowerCase().includes(targetSec) || targetSec.includes(k.detailEmplacement.toLowerCase());
+  });
+}
+
+let pendingGuidedKitId = null;
+
+function findDefaultPlacementForItem(nom) {
+  const target = String(nom || '').trim().toLowerCase();
+  if (!target) return null;
+
+  // 1. Chercher en priorité un lot déjà suivi à bord d'un véhicule ou sac
+  const existingBoardLot = kitsTracking.find(k => {
+    const kFid = supportToFicheId(k.ficheId || k.emplacement);
+    return kFid !== 'stock_tampon' && String(k.nom || '').trim().toLowerCase() === target;
+  });
+  if (existingBoardLot) {
+    const fid = supportToFicheId(existingBoardLot.ficheId || existingBoardLot.emplacement);
+    const details = getDetailedEmplacementsForSupport(fid);
+    const detail = existingBoardLot.detailEmplacement || details[0] || '';
+    return { ficheId: fid, detailEmplacement: detail, reason: `Déjà suivi sur ${ficheIdToSupport(fid)} (${detail})` };
+  }
+
+  // 2. Sinon chercher dans les inventaires de fiches (VSAV / Sac)
+  for (const f of FICHES_META) {
+    const secs = INVENTAIRES[f.id] || [];
+    for (const sec of secs) {
+      for (const it of sec.items) {
+        if (!it.isSubTitle && !it.isTest && String(it.nom || '').trim().toLowerCase() === target) {
+          return { ficheId: f.id, detailEmplacement: sec.titre, reason: `Présent dans l'inventaire ${f.supportLabel} — ${sec.titre}` };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function onGuidedSupportChange() {
+  const fid = document.getElementById('gpSupportSelect')?.value || 'vsav1';
+  const detSel = document.getElementById('gpDetailSelect');
+  if (!detSel) return;
+  const details = getDetailedEmplacementsForSupport(fid);
+  detSel.innerHTML = details.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+}
+
+function openGuidedPlacementForKit(kitObj) {
+  pendingGuidedKitId = kitObj.id;
+  const suggestion = findDefaultPlacementForItem(kitObj.nom);
+  const supSel = document.getElementById('gpSupportSelect');
+  const boardSupports = FICHES_META.map(f => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.supportLabel)}</option>`).join('');
+  supSel.innerHTML = boardSupports;
+
+  const chosenFid = (suggestion && suggestion.ficheId && suggestion.ficheId !== 'stock_tampon') ? suggestion.ficheId : 'vsav1';
+  supSel.value = chosenFid;
+  onGuidedSupportChange();
+
+  const detSel = document.getElementById('gpDetailSelect');
+  if (suggestion && suggestion.detailEmplacement && Array.from(detSel.options).some(o => o.value === suggestion.detailEmplacement)) {
+    detSel.value = suggestion.detailEmplacement;
+  }
+
+  document.getElementById('gpLotSummary').textContent = `${kitObj.nom} (Lot ${kitObj.lot}, exp. ${kitObj.datePeremp}, qté ${kitObj.qte})`;
+  document.getElementById('gpSuggestedText').textContent = suggestion
+    ? `Rangement habituel détecté : ${suggestion.reason}. Voulez-vous le placer ou faire l'échange ?`
+    : `Choisissez un support et un rangement si vous souhaitez le placer ou faire l'échange avec un lot en place.`;
+  document.getElementById('guidedPlacementBanner').style.display = 'block';
+}
+
+function dismissGuidedPlacement() {
+  pendingGuidedKitId = null;
+  document.getElementById('guidedPlacementBanner').style.display = 'none';
+}
+
+function applyGuidedPlacement(doSwap) {
+  if (!pendingGuidedKitId) return;
+  const stockLot = kitsTracking.find(k => k.id === pendingGuidedKitId);
+  if (!stockLot) return;
+
+  const targetFid = document.getElementById('gpSupportSelect').value;
+  const targetDetail = document.getElementById('gpDetailSelect').value;
+  const targetSupportLabel = ficheIdToSupport(targetFid);
+
+  // Trouver les lots existants sur ce support pour ce même kit/sac (priorité au rangement cible)
+  const matchingBoardLots = kitsTracking.filter(k =>
+    k.id !== stockLot.id &&
+    supportToFicheId(k.ficheId || k.emplacement) === targetFid &&
+    String(k.nom || '').trim().toLowerCase() === String(stockLot.nom || '').trim().toLowerCase()
+  );
+  const existingBoardLot = matchingBoardLots.find(k => (k.detailEmplacement || '').toLowerCase() === (targetDetail || '').toLowerCase())
+    || matchingBoardLots[0]
+    || null;
+
+  if (doSwap && existingBoardLot) {
+    // Renvoyer l'ancien lot (ou 1 unité s'il est groupé) dans le Stock Tampon
+    const wasExpired = existingBoardLot.toExchange || getDaysDiff(existingBoardLot.datePeremp) < 0;
+    const oldLotLabel = wasExpired
+      ? `Réserve Pharmacie (Ancien lot ${targetSupportLabel} — À échanger/commander)`
+      : `Réserve Pharmacie (Retourné depuis ${targetSupportLabel})`;
+
+    if (existingBoardLot.qte > 1) {
+      existingBoardLot.qte -= 1;
+      kitsTracking.push({
+        id: 'k_ret_' + Date.now(),
+        nom: existingBoardLot.nom,
+        ficheId: 'stock_tampon',
+        emplacement: 'Stock Tampon',
+        detailEmplacement: oldLotLabel,
+        lot: existingBoardLot.lot,
+        datePeremp: existingBoardLot.datePeremp,
+        qte: 1,
+        toExchange: wasExpired
+      });
+    } else {
+      existingBoardLot.ficheId = 'stock_tampon';
+      existingBoardLot.emplacement = 'Stock Tampon';
+      existingBoardLot.detailEmplacement = oldLotLabel;
+      existingBoardLot.toExchange = wasExpired;
+    }
+
+    if (wasExpired && isKitOrAsuItem(existingBoardLot.nom)) {
+      addKitToOrderIfMissing(existingBoardLot.nom, 1, `Périmé retourné depuis ${targetSupportLabel} (Lot ${existingBoardLot.lot})`);
+    }
+  }
+
+  // Si le lot reçu contient plusieurs unités, n'affecter qu'1 unité à la fois (chaque unité garde son propre N° de lot)
+  let placedUnit = stockLot;
+  if (stockLot.qte > 1) {
+    stockLot.qte -= 1;
+    placedUnit = {
+      id: 'k_u_' + Date.now(),
+      nom: stockLot.nom,
+      ficheId: targetFid,
+      emplacement: targetSupportLabel,
+      detailEmplacement: targetDetail,
+      lot: stockLot.lot,
+      datePeremp: stockLot.datePeremp,
+      qte: 1,
+      toExchange: getDaysDiff(stockLot.datePeremp) < 0
+    };
+    kitsTracking.push(placedUnit);
+  } else {
+    stockLot.ficheId = targetFid;
+    stockLot.emplacement = targetSupportLabel;
+    stockLot.detailEmplacement = targetDetail;
+    stockLot.toExchange = getDaysDiff(stockLot.datePeremp) < 0;
+  }
+
+  syncKitWithInventory(placedUnit);
+
+  if (stockLot.qte > 0 && stockLot !== placedUnit) {
+    // Garder l'encadré ouvert sur le reliquat en Stock Tampon pour enchaîner l'affectation unitaire suivante si besoin
+    openGuidedPlacementForKit(stockLot);
+  } else {
+    pendingGuidedKitId = null;
+    document.getElementById('guidedPlacementBanner').style.display = 'none';
+  }
+
+  renderFicheSelector();
+  renderChecklist();
+  renderKitsTable();
+  renderCommandes();
+  persistState(true);
+}
+
 function addKitLot() {
   const nom = document.getElementById('newKitNom').value.trim();
-  const fid = document.getElementById('newKitEmplacement').value;
-  const emplacement = ficheIdToSupport(fid);
   const lot = document.getElementById('newKitLot').value.trim() || '-';
   const datePeremp = document.getElementById('newKitDate').value;
   const qte = parseInt(document.getElementById('newKitQte').value, 10) || 1;
@@ -3370,18 +3859,19 @@ function addKitLot() {
     return;
   }
   const isExp = getDaysDiff(datePeremp) < 0;
-  const defaultDetails = getDetailedEmplacementsForSupport(fid);
-  kitsTracking.push({
+  // Réception automatique en Stock Tampon
+  const newKitObj = {
     id: 'k_' + Date.now(),
     nom,
-    ficheId: fid,
-    emplacement,
-    detailEmplacement: defaultDetails[0] || '',
+    ficheId: 'stock_tampon',
+    emplacement: 'Stock Tampon',
+    detailEmplacement: 'Réserve Pharmacie',
     lot,
     datePeremp,
     qte,
     toExchange: isExp
-  });
+  };
+  kitsTracking.push(newKitObj);
   if (isExp && isKitOrAsuItem(nom)) {
     addKitToOrderIfMissing(nom, qte, `Périmé (${datePeremp}) • Lot ${lot} • ${emplacement}`);
     sendReferentAlertEmail(
@@ -3391,6 +3881,7 @@ function addKitLot() {
   }
   document.getElementById('newKitNom').value = '';
   document.getElementById('newKitLot').value = '';
+  openGuidedPlacementForKit(newKitObj);
   renderKitsTable();
   renderCommandes();
   persistState(true);
@@ -3500,6 +3991,7 @@ function confirmExchangeFromStockTampon() {
   targetKit.datePeremp = sourceLot.datePeremp;
   targetKit.qte = qteTake;
   targetKit.toExchange = false;
+  syncKitWithInventory(targetKit);
 
   if (sourceLot.qte > qteTake) {
     sourceLot.qte -= qteTake;
@@ -3529,6 +4021,7 @@ function confirmKitLotExchange() {
   kit.datePeremp = nextDate;
   kit.qte = nextQte;
   kit.toExchange = false;
+  syncKitWithInventory(kit);
   exchangingKitId = null;
   document.getElementById('kitExchangeModalBox').style.display = 'none';
   renderKitsTable();
@@ -3701,21 +4194,41 @@ function genererPdfPeremptionsKits() {
 /* PLANNING 4 EQUIPES (GENERATION + REAFFECTATION MANUELLE) */
 function generateMonthPlanData(monthStr, mode, startTeamIdx) {
   const plan = { 'Équipe 1': [], 'Équipe 2': [], 'Équipe 3': [], 'Équipe 4': [] };
-  if (mode === 'equilibre') {
+  const baseIdx = (typeof startTeamIdx === 'number' && !isNaN(startTeamIdx))
+    ? ((startTeamIdx % 4) + 4) % 4
+    : getDefaultMonthlyStartTeamIndexForMonth(monthStr);
+
+  if (mode === 'vehicule_groupe') {
+    // Regroupe par véhicule : VSAV 1 + SAC 1 ensemble sur une équipe, VSAV 2 + SAC 2 ensemble sur l'équipe suivante, puis rotation chaque mois
+    const vehicleGroups = [
+      FICHES_META.filter(f => f.id === 'vsav1' || f.id === 'sac1'),
+      FICHES_META.filter(f => f.id === 'vsav2' || f.id === 'sac2')
+    ];
+    vehicleGroups.forEach((grp, gIdx) => {
+      const mensTeam = EQUIPES[(baseIdx + gIdx * 2) % 4];
+      grp.forEach((f, fIdx) => {
+        plan[mensTeam].push({ ficheId: f.id, titre: f.titre, type: 'MENSUEL', periode: 'Mois complet (Véhicule + Sac)' });
+        [1, 2, 3].forEach((sem, sIdx) => {
+          const hebTeam = EQUIPES[(baseIdx + gIdx + fIdx + sIdx + 1) % 4];
+          plan[hebTeam].push({ ficheId: f.id, titre: f.titre, type: 'HEBDOMADAIRE', periode: `Semaine ${sem}` });
+        });
+      });
+    });
+  } else if (mode === 'equilibre') {
     FICHES_META.forEach((f, idx) => {
-      const mensTeam = EQUIPES[(startTeamIdx + idx) % 4];
+      const mensTeam = EQUIPES[(baseIdx + idx) % 4];
       plan[mensTeam].push({ ficheId: f.id, titre: f.titre, type: 'MENSUEL', periode: 'Mois complet' });
       [1, 2, 3].forEach((sem, sIdx) => {
-        const hebTeam = EQUIPES[(startTeamIdx + idx + sIdx + 1) % 4];
+        const hebTeam = EQUIPES[(baseIdx + idx + sIdx + 1) % 4];
         plan[hebTeam].push({ ficheId: f.id, titre: f.titre, type: 'HEBDOMADAIRE', periode: `Semaine ${sem}` });
       });
     });
   } else {
-    const mensTeam = EQUIPES[startTeamIdx % 4];
+    const mensTeam = EQUIPES[baseIdx % 4];
     FICHES_META.forEach((f, idx) => {
       plan[mensTeam].push({ ficheId: f.id, titre: f.titre, type: 'MENSUEL', periode: 'Mois complet' });
       [1, 2, 3].forEach((sem, sIdx) => {
-        const hebTeam = EQUIPES[(startTeamIdx + sIdx + 1 + (idx % 2)) % 4];
+        const hebTeam = EQUIPES[(baseIdx + sIdx + 1 + (idx % 2)) % 4];
         plan[hebTeam].push({ ficheId: f.id, titre: f.titre, type: 'HEBDOMADAIRE', periode: `Semaine ${sem}` });
       });
     });
@@ -3726,7 +4239,10 @@ function generateMonthPlanData(monthStr, mode, startTeamIdx) {
 function genererPlanningAuto() {
   const m = document.getElementById('genPlanMonth').value || new Date().toISOString().slice(0, 7);
   const mode = document.getElementById('genPlanMode').value;
-  const startIdx = parseInt(document.getElementById('genPlanStartTeam').value, 10) || 0;
+  const rawStart = document.getElementById('genPlanStartTeam').value;
+  const startIdx = (rawStart === 'auto')
+    ? getDefaultMonthlyStartTeamIndexForMonth(m)
+    : (parseInt(rawStart, 10) || 0);
   generateMonthPlanData(m, mode, startIdx);
   persistState(true);
   renderPlanningView();
