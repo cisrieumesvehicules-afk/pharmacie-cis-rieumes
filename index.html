@@ -1561,36 +1561,28 @@
       <!-- SOUS-ONGLET 1 : SURVEILLANCE PEREMPTIONS DES KITS & SAC ASU -->
       <div id="admin-sub-kits">
         <div class="card">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
             <div>
-              <h3 style="margin:0;">⏳ Surveillance des Péremptions des Kits & Sac ASU</h3>
-              <small style="color:var(--muted);">Les kits/Sac ASU périmés passent en <strong>Périmé — À échanger / commander</strong>, s'ajoutent automatiquement au bon de commande et déclenchent une alerte mail aux référents actifs.</small>
+              <h3 style="margin:0;">⏳ Péremptions Kits & Sac ASU</h3>
+              <small style="color:var(--muted);">Suivi des lots à bord et du stock tampon — alerte sous <input type="number" id="alertDaysBeforeInput" min="1" max="365" value="60" style="width:62px; display:inline-block; padding:2px 6px; min-height:28px; font-size:0.8rem;" onchange="updateAlertDaysBefore(this.value)" /> jours.</small>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn btn-outline btn-sm" onclick="syncExpiredKitsNow()">🔄 Vérifier péremptions du jour</button>
-              <button class="btn btn-outline btn-sm" onclick="genererPdfPeremptionsKits()">📄 Exporter État Péremptions PDF</button>
-            </div>
-          </div>
-
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:0.85rem;">
-            <div>
-              <strong>⏰ Seuil d'alerte péremption (échéance proche) :</strong>
-              <span style="color:var(--muted);">Alerte visuellement les lots arrivant à échéance sous</span>
-              <input type="number" id="alertDaysBeforeInput" min="1" max="365" value="60" style="width:76px; display:inline-block; margin:0 4px; padding:4px 8px; min-height:36px;" onchange="updateAlertDaysBefore(this.value)" />
-              <strong>jours</strong> <span style="color:var(--muted);">(en plus des lots déjà périmés)</span>
+              <button type="button" class="btn btn-primary btn-sm" id="toggleReceptionBoxBtn" onclick="toggleReceptionBox()">➕ Réceptionner un lot</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="syncExpiredKitsNow()">🔄 Vérifier du jour</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="genererPdfPeremptionsKits()">📄 PDF</button>
             </div>
           </div>
 
           <div class="kpi-row" id="kitsKpiRow"></div>
 
-          <div style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:14px;">
+          <div id="receptionLotPanel" style="display:none; background:#f8fafc; border:1.5px solid var(--border-strong); border-radius:10px; padding:12px; margin-bottom:14px;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
-              <strong style="font-size:0.92rem;">📦 Réception d'un lot en Stock Tampon (puis affectation / échange guidé)</strong>
-              <small style="color:var(--muted);">Chaque lot réceptionné entre d'abord en <strong>Stock Tampon</strong>.</small>
+              <strong style="font-size:0.92rem;">📦 Entrée d'un lot en Stock Tampon</strong>
+              <button type="button" class="btn btn-outline btn-sm" style="min-height:28px; padding:2px 8px;" onclick="toggleReceptionBox(false)">Fermer</button>
             </div>
             <div class="meta-grid">
               <div>
-                <label>Nom du Kit / Sac</label>
+                <label>Kit / Sac</label>
                 <input type="text" id="newKitNom" list="kitsSuggestList" placeholder="Ex: Kit arrêt cardiaque, Sac ASU..." />
                 <datalist id="kitsSuggestList">
                   <option value="Sac ASU"></option>
@@ -1611,99 +1603,98 @@
                 </datalist>
               </div>
               <div>
-                <label>Numéro de Lot</label>
+                <label>N° Lot</label>
                 <input type="text" id="newKitLot" placeholder="Ex: LOT-2026-A4" />
               </div>
               <div>
-                <label>Date de péremption</label>
+                <label>Péremption</label>
                 <input type="date" id="newKitDate" />
               </div>
               <div>
-                <label>Quantité reçue</label>
+                <label>Qté</label>
                 <div style="display:flex; gap:6px;">
-                  <input type="number" id="newKitQte" value="1" min="1" style="width:74px;" />
-                  <button class="btn btn-primary" style="flex:1;" onclick="addKitLot()">+ Réceptionner en stock</button>
+                  <input type="number" id="newKitQte" value="1" min="1" style="width:70px;" />
+                  <button type="button" class="btn btn-ok" style="flex:1;" onclick="addKitLot()">Enregistrer</button>
                 </div>
               </div>
             </div>
 
-            <div id="guidedPlacementBanner" style="display:none; margin-top:12px; background:#eff6ff; border:2px solid #60a5fa; border-radius:10px; padding:12px;">
-              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
-                <div>
-                  <strong style="color:#1e3a8a; font-size:0.94rem;">🎯 Lot réceptionné en Stock Tampon : <span id="gpLotSummary"></span></strong>
-                  <div id="gpSuggestedText" style="font-size:0.83rem; color:#1e40af; margin-top:2px;"></div>
+            <div id="guidedPlacementBanner" style="display:none; margin-top:12px; background:#f8fafc; border:2px solid #3b82f6; border-radius:12px; padding:14px;">
+              <div style="margin-bottom:10px;">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <span class="badge badge-blue">🎯 Destination du lot</span>
+                  <strong style="color:#1e3a8a; font-size:0.95rem;" id="gpLotSummary"></strong>
                 </div>
-                <button type="button" class="btn btn-outline btn-sm" onclick="dismissGuidedPlacement()">Garder en Stock Tampon</button>
+                <div id="gpSuggestedText" style="font-size:0.82rem; color:var(--text-secondary); margin-top:4px;"></div>
+                <div id="gpExistingOnBoardInfo" style="margin-top:6px; font-size:0.82rem; padding:6px 10px; border-radius:8px; background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af;"></div>
               </div>
-              <div class="meta-grid">
+
+              <div class="meta-grid" style="margin-bottom:12px;">
                 <div>
-                  <label>Support cible</label>
-                  <select id="gpSupportSelect" onchange="onGuidedSupportChange()"></select>
+                  <label>Véhicule / Sac cible</label>
+                  <select id="gpSupportSelect" onchange="onGuidedSupportChange(); updateGuidedExistingPreview();"></select>
                 </div>
                 <div>
-                  <label>Rangement / Emplacement cible</label>
-                  <select id="gpDetailSelect"></select>
+                  <label>Rangement cible</label>
+                  <select id="gpDetailSelect" onchange="updateGuidedExistingPreview();"></select>
                 </div>
-                <div style="display:flex; gap:6px; flex-wrap:wrap; grid-column: span 2;">
-                  <button type="button" class="btn btn-ok btn-sm" style="flex:1;" onclick="applyGuidedPlacement(false)">📍 Placer dans ce rangement</button>
-                  <button type="button" class="btn btn-primary btn-sm" style="flex:1;" id="gpSwapBtn" onclick="applyGuidedPlacement(true)">🔄 Échanger avec l'existant (ancien → Stock)</button>
-                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap:8px;">
+                <button type="button" class="btn btn-warn" style="width:100%;" onclick="dismissGuidedPlacement()">📦 Mettre en Stock Tampon</button>
+                <button type="button" class="btn btn-ok" style="width:100%;" onclick="applyGuidedPlacement(false)">📍 Placer à bord</button>
+                <button type="button" class="btn btn-primary" style="width:100%;" id="gpSwapBtn" onclick="applyGuidedPlacement(true)">🔄 Échanger avec l'ancien lot</button>
               </div>
             </div>
           </div>
 
           <div id="kitExchangeModalBox" style="display:none; background:#f5f3ff; border:2px solid #8b5cf6; border-radius:10px; padding:12px; margin-bottom:14px;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-              <strong style="color:#5b21b6; font-size:0.95rem;">🔄 Remplacer le kit : <span id="exchKitTitle"></span></strong>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button type="button" class="btn btn-primary btn-sm" id="exchModeStockBtn" onclick="setExchangeMode('stock')">📦 Prendre dans le Stock Tampon</button>
-                <button type="button" class="btn btn-outline btn-sm" id="exchModeNewBtn" onclick="setExchangeMode('new')">➕ Créer un nouveau lot</button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="cancelKitLotExchange()">Annuler</button>
-              </div>
+              <strong style="color:#5b21b6; font-size:0.94rem;">🔄 Remplacer : <span id="exchKitTitle"></span></strong>
+              <button type="button" class="btn btn-outline btn-sm" style="min-height:30px;" onclick="cancelKitLotExchange()">Fermer</button>
             </div>
 
-            <div id="exchStockPanel" style="background:#fff; border:1px solid #ddd6fe; border-radius:8px; padding:10px;">
+            <div id="exchStockPanel" style="background:#fff; border:1px solid #ddd6fe; border-radius:8px; padding:10px; margin-bottom:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <strong style="font-size:0.84rem; color:#5b21b6;">1. Depuis le Stock Tampon</strong>
+                <span id="exchStockHint" style="font-size:0.78rem;"></span>
+              </div>
               <div class="meta-grid">
                 <div style="grid-column: span 2;">
-                  <label>Lot disponible dans le Stock Tampon</label>
                   <select id="exchStockLotSelect"></select>
                 </div>
                 <div>
-                  <label>Quantité à prélever</label>
-                  <input type="number" id="exchStockQte" value="1" min="1" />
+                  <input type="number" id="exchStockQte" value="1" min="1" placeholder="Qté" />
                 </div>
                 <div>
-                  <button type="button" class="btn btn-ok" style="width:100%;" onclick="confirmExchangeFromStockTampon()">✅ Transférer depuis Stock Tampon</button>
+                  <button type="button" class="btn btn-ok" style="width:100%;" onclick="confirmExchangeFromStockTampon()">✅ Prendre du stock</button>
                 </div>
               </div>
-              <div id="exchStockHint" style="font-size:0.8rem; color:var(--muted); margin-top:6px;"></div>
             </div>
 
-            <div id="exchNewPanel" style="display:none; background:#fff; border:1px solid #ddd6fe; border-radius:8px; padding:10px;">
+            <div id="exchNewPanel" style="background:#fff; border:1px solid #ddd6fe; border-radius:8px; padding:10px;">
+              <strong style="display:block; font-size:0.84rem; color:#5b21b6; margin-bottom:6px;">2. Ou saisir un nouveau lot directement</strong>
               <div class="meta-grid">
                 <div>
-                  <label>Nouveau Numéro de Lot</label>
-                  <input type="text" id="exchNewLot" placeholder="Ex: LOT-2027-B12" />
+                  <input type="text" id="exchNewLot" placeholder="Nouveau N° lot" />
                 </div>
                 <div>
-                  <label>Nouvelle Date de Péremption</label>
                   <input type="date" id="exchNewDate" />
                 </div>
                 <div>
-                  <label>Quantité reçue</label>
                   <input type="number" id="exchNewQte" value="1" min="1" />
                 </div>
                 <div>
-                  <button type="button" class="btn btn-ok" style="width:100%;" onclick="confirmKitLotExchange()">✅ Créer & Valider le lot</button>
+                  <button type="button" class="btn btn-primary" style="width:100%;" onclick="confirmKitLotExchange()">✅ Valider nouveau lot</button>
                 </div>
               </div>
             </div>
           </div>
 
           <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; align-items:center;">
-            <input type="text" id="filterKitSearch" placeholder="🔍 Filtrer par kit, Sac ASU, lot ou emplacement..." style="max-width:280px;" oninput="renderKitsTable()" />
-            <select id="filterKitStatut" style="max-width:270px;" onchange="renderKitsTable()">
-              <option value="all">Tous les kits & sacs (triés par urgence)</option>
+            <input type="text" id="filterKitSearch" placeholder="🔍 Rechercher kit, lot ou engin..." style="max-width:260px;" oninput="renderKitsTable()" />
+            <select id="filterKitStatut" style="max-width:240px;" onchange="renderKitsTable()">
+              <option value="all">Tous les lots (urgence en haut)</option>
               <option value="expired">🔴 Périmés — À échanger</option>
               <option value="soon">🟠 Échéance proche</option>
               <option value="ok">🟢 Valides</option>
@@ -1714,13 +1705,11 @@
             <table>
               <thead>
                 <tr>
-                  <th>Statut</th>
-                  <th>Désignation du Kit / Sac</th>
-                  <th>Emplacement / Suivi</th>
-                  <th>N° Lot</th>
-                  <th>Qté</th>
-                  <th>Date Péremption</th>
-                  <th>Jours restants</th>
+                  <th>État</th>
+                  <th>Kit / Sac</th>
+                  <th>Affectation</th>
+                  <th>Lot & Qté</th>
+                  <th>Péremption</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -2093,22 +2082,42 @@
           <p style="font-size:0.84rem; color:var(--muted);">
             L'adresse e-mail de chaque référent sert à la fois d'identifiant de connexion et de destinataire automatique pour les alertes mail pharmacie.
           </p>
-          <div class="meta-grid" style="margin-bottom:14px; background:#f8fafc; padding:10px; border-radius:8px; border:1px solid var(--border);">
-            <div>
-              <label>Nom / Prénom du référent</label>
-              <input type="text" id="newRefNom" placeholder="Ex: Marie Dupont" />
+          <div style="margin-bottom:14px; background:#f8fafc; padding:12px; border-radius:8px; border:1px solid var(--border);">
+            <div class="meta-grid" style="margin-bottom:10px;">
+              <div>
+                <label>Nom / Prénom du référent</label>
+                <input type="text" id="newRefNom" placeholder="Ex: Marie Dupont" />
+              </div>
+              <div>
+                <label>Adresse e-mail (connexion & alertes)</label>
+                <input type="email" id="newRefEmail" placeholder="marie.dupont@sdis31.fr" />
+              </div>
+              <div>
+                <label>Mot de passe provisoire / initial</label>
+                <div style="display:flex; gap:6px;">
+                  <input type="text" id="newRefPwd" placeholder="Ex: CIS31-4829" />
+                  <button type="button" class="btn btn-outline btn-sm" style="white-space:nowrap;" onclick="fillGeneratedTempPassword('newRefPwd')" title="Générer un code provisoire lisible">🎲 Générer</button>
+                </div>
+              </div>
+              <div>
+                <button class="btn btn-primary" style="width:100%;" onclick="createReferentAccount()">+ Créer le compte référent</button>
+              </div>
             </div>
-            <div>
-              <label>Adresse e-mail (connexion & alertes)</label>
-              <input type="email" id="newRefEmail" placeholder="marie.dupont@sdis31.fr" />
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; text-transform:none; font-size:0.84rem; color:var(--text); margin:0;">
+              <input type="checkbox" id="newRefMustChangePwd" checked />
+              <strong>Mot de passe provisoire à usage unique</strong> : obliger le référent à choisir son mot de passe personnel dès sa 1ʳᵉ connexion
+            </label>
+          </div>
+
+          <div id="tempPwdShareBanner" style="display:none; background:#eff6ff; border:1.5px solid #93c5fd; border-radius:10px; padding:12px; margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+              <strong style="color:#1e3a8a; font-size:0.9rem;">📋 Accès provisoire prêt à transmettre (SMS / WhatsApp / Mail)</strong>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-primary btn-sm" onclick="copyTempPwdMessage()">📋 Copier le message</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('tempPwdShareBanner').style.display='none'">Fermer</button>
+              </div>
             </div>
-            <div>
-              <label>Mot de passe initial</label>
-              <input type="password" id="newRefPwd" placeholder="Mot de passe initial..." />
-            </div>
-            <div>
-              <button class="btn btn-primary" style="width:100%;" onclick="createReferentAccount()">+ Créer le compte référent</button>
-            </div>
+            <pre id="tempPwdShareText" style="margin:0; background:#ffffff; border:1px solid #bfdbfe; border-radius:6px; padding:8px 10px; font-family:inherit; font-size:0.83rem; white-space:pre-wrap; color:var(--text);"></pre>
           </div>
 
           <div style="overflow-x:auto;">
@@ -2240,6 +2249,34 @@
     <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
       <button type="button" class="btn btn-outline" onclick="closeAbsenceModal()">Annuler</button>
       <button type="button" class="btn btn-primary" onclick="confirmDeclareAbsence()">✅ Enregistrer l'absence</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CHANGEMENT OBLIGATOIRE MOT DE PASSE PROVISOIRE -->
+<div id="forcePwdChangeModal" class="modal-backdrop">
+  <div class="confirm-dialog" style="max-width:460px; text-align:left; border-top:6px solid var(--sdis-red);">
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+      <span style="font-size:1.8rem;">🔐</span>
+      <div>
+        <h3 style="margin:0; color:var(--sdis-red-dark); font-size:1.08rem;">Mot de passe provisoire détecté</h3>
+        <small id="forcePwdUserSubtitle" style="color:var(--muted);">Définissez votre mot de passe personnel pour continuer</small>
+      </div>
+    </div>
+    <p style="font-size:0.84rem; color:var(--text-secondary); margin:0 0 12px;">
+      Pour sécuriser votre accès référent pharmacie, veuillez choisir un nouveau mot de passe personnel (4 caractères minimum).
+    </p>
+    <div style="margin-bottom:10px;">
+      <label>Nouveau mot de passe personnel</label>
+      <input type="password" id="forceNewPwdInput" placeholder="Choisissez votre mot de passe..." onkeydown="if(event.key==='Enter') submitForcedPasswordChange()" />
+    </div>
+    <div style="margin-bottom:14px;">
+      <label>Confirmer le nouveau mot de passe</label>
+      <input type="password" id="forceConfPwdInput" placeholder="Répétez le mot de passe..." onkeydown="if(event.key==='Enter') submitForcedPasswordChange()" />
+    </div>
+    <div style="display:flex; gap:8px; justify-content:flex-end;">
+      <button type="button" class="btn btn-outline" onclick="cancelForcedPasswordChange()">Annuler</button>
+      <button type="button" class="btn btn-primary" onclick="submitForcedPasswordChange()">✅ Valider mon mot de passe</button>
     </div>
   </div>
 </div>
@@ -3275,16 +3312,63 @@ function clearSavedLogin() {
   showToast('Identifiants mémorisés effacés.', 'warn');
 }
 
-function handleLogin() {
-  const email = document.getElementById('loginEmailInput').value.trim().toLowerCase();
-  const pwd = document.getElementById('loginPasswordInput').value;
-  const found = usersList.find(u => u.email.toLowerCase() === email && u.password === pwd && u.active !== false);
-  if (!found) {
-    showToast('Identifiants incorrects ou compte inactif.', 'err');
-    return;
+let pendingForcedLoginUserId = null;
+
+function generateReadableTempPassword() {
+  const prefixes = ['CIS31', 'PHARMA', 'SDIS31', 'VSAV31'];
+  const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const pref = prefixes[Math.floor(Math.random() * prefixes.length)];
+  let code = '';
+  for (let i = 0; i < 4; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
   }
+  return `${pref}-${code}`;
+}
+
+function fillGeneratedTempPassword(inputId) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  inp.value = generateReadableTempPassword();
+  inp.focus();
+  inp.select();
+}
+
+function showTempPasswordShareBox(nom, email, tempPwd, isForced) {
+  const banner = document.getElementById('tempPwdShareBanner');
+  const txtEl = document.getElementById('tempPwdShareText');
+  if (!banner || !txtEl) return;
+  const note = isForced
+    ? "Mot de passe provisoire à usage unique (un nouveau mot de passe personnel vous sera demandé dès la 1ʳᵉ connexion)."
+    : "Mot de passe d'accès à l'espace Pharmacie CIS Rieumes.";
+  txtEl.textContent =
+`Bonjour ${nom},
+Voici vos identifiants pour l'application Pharmacie & Vérifications VSAV (CIS Rieumes) :
+• Identifiant (e-mail) : ${email}
+• Mot de passe provisoire : ${tempPwd}
+${note}`;
+  banner.style.display = 'block';
+}
+
+function copyTempPwdMessage() {
+  const txtEl = document.getElementById('tempPwdShareText');
+  if (!txtEl) return;
+  const text = txtEl.textContent;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast('Message copié dans le presse-papiers !', 'ok')).catch(() => {});
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast('Message copié !', 'ok');
+  }
+}
+
+function completeUserLogin(found, activePwd) {
   currentUser = { id: found.id, nom: found.nom, email: found.email, role: found.role };
-  saveCredentialsIfRequested(found.email, pwd);
+  saveCredentialsIfRequested(found.email, activePwd);
   document.getElementById('loginGate').style.display = 'none';
   document.getElementById('workspacePanel').style.display = 'block';
 
@@ -3305,6 +3389,63 @@ function handleLogin() {
   populateSupportSelects();
   applyDemoModeUI();
   switchAdminSubTab('kits');
+}
+
+function handleLogin() {
+  const email = document.getElementById('loginEmailInput').value.trim().toLowerCase();
+  const pwd = document.getElementById('loginPasswordInput').value;
+  const found = usersList.find(u => u.email.toLowerCase() === email && u.password === pwd && u.active !== false);
+  if (!found) {
+    showToast('Identifiants incorrects ou compte inactif.', 'err');
+    return;
+  }
+  if (found.mustChangePassword) {
+    pendingForcedLoginUserId = found.id;
+    const sub = document.getElementById('forcePwdUserSubtitle');
+    if (sub) sub.textContent = `${found.nom} (${found.email})`;
+    document.getElementById('forceNewPwdInput').value = '';
+    document.getElementById('forceConfPwdInput').value = '';
+    document.getElementById('forcePwdChangeModal').classList.add('open');
+    setTimeout(() => document.getElementById('forceNewPwdInput')?.focus(), 50);
+    return;
+  }
+  completeUserLogin(found, pwd);
+}
+
+function cancelForcedPasswordChange() {
+  pendingForcedLoginUserId = null;
+  document.getElementById('forcePwdChangeModal').classList.remove('open');
+}
+
+function submitForcedPasswordChange() {
+  if (!pendingForcedLoginUserId) return;
+  const found = usersList.find(u => u.id === pendingForcedLoginUserId);
+  if (!found) {
+    cancelForcedPasswordChange();
+    return;
+  }
+  const nw = document.getElementById('forceNewPwdInput').value;
+  const conf = document.getElementById('forceConfPwdInput').value;
+  if (!nw || nw.length < 4) {
+    showToast('Choisissez un mot de passe de 4 caractères minimum.', 'warn');
+    return;
+  }
+  if (nw === found.password) {
+    showToast('Le nouveau mot de passe doit être différent du code provisoire.', 'warn');
+    return;
+  }
+  if (nw !== conf) {
+    showToast('La confirmation ne correspond pas.', 'warn');
+    return;
+  }
+  found.password = nw;
+  found.mustChangePassword = false;
+  pendingForcedLoginUserId = null;
+  document.getElementById('forcePwdChangeModal').classList.remove('open');
+  document.getElementById('loginPasswordInput').value = nw;
+  persistState(true);
+  completeUserLogin(found, nw);
+  showToast('Nouveau mot de passe personnel enregistré !', 'ok');
 }
 
 function toggleOwnMailAlert(checked) {
@@ -3376,10 +3517,14 @@ function createReferentAccount() {
   }
   const nom = document.getElementById('newRefNom').value.trim();
   const email = document.getElementById('newRefEmail').value.trim().toLowerCase();
-  const password = document.getElementById('newRefPwd').value;
-  if (!nom || !email || !password) {
-    showToast('Renseignez nom, e-mail et mot de passe.', 'warn');
+  let password = document.getElementById('newRefPwd').value.trim();
+  const mustChange = !!document.getElementById('newRefMustChangePwd')?.checked;
+  if (!nom || !email) {
+    showToast('Renseignez le nom et l’adresse e-mail du référent.', 'warn');
     return;
+  }
+  if (!password) {
+    password = generateReadableTempPassword();
   }
   if (usersList.some(u => u.email.toLowerCase() === email)) {
     showToast('Cette adresse e-mail est déjà utilisée.', 'warn');
@@ -3392,14 +3537,16 @@ function createReferentAccount() {
     password,
     role: 'referent',
     active: true,
-    mailAlerts: true
+    mailAlerts: true,
+    mustChangePassword: mustChange
   });
   document.getElementById('newRefNom').value = '';
   document.getElementById('newRefEmail').value = '';
   document.getElementById('newRefPwd').value = '';
   renderReferentsTable();
   persistState(true);
-  showToast(`Compte créé pour ${nom}.`, 'ok');
+  showTempPasswordShareBox(nom, email, password, mustChange);
+  showToast(`Compte créé pour ${nom} avec code provisoire.`, 'ok');
 }
 
 function toggleReferentActive(id) {
@@ -3415,11 +3562,15 @@ function resetReferentPassword(id) {
   if (!currentUser || currentUser.role !== 'admin') return;
   const u = usersList.find(x => x.id === id);
   if (!u) return;
-  const nextPwd = prompt(`Nouveau mot de passe pour ${u.nom} (${u.email}) :`, 'pharma31');
+  const suggested = generateReadableTempPassword();
+  const nextPwd = prompt(`Nouveau mot de passe provisoire pour ${u.nom} (${u.email}) :`, suggested);
   if (nextPwd && nextPwd.trim()) {
     u.password = nextPwd.trim();
+    u.mustChangePassword = (u.role !== 'admin');
+    renderReferentsTable();
     persistState(true);
-    showToast('Mot de passe réinitialisé.', 'ok');
+    showTempPasswordShareBox(u.nom, u.email, u.password, u.mustChangePassword);
+    showToast('Mot de passe provisoire généré et enregistré.', 'ok');
   }
 }
 
@@ -3443,7 +3594,9 @@ function renderReferentsTable() {
       ? '<span class="badge badge-ok">🔔 Activées</span>'
       : '<span class="badge badge-neutral">🔕 Coupées</span>';
     const actBadge = (u.active !== false)
-      ? '<span class="badge badge-ok">Actif</span>'
+      ? (u.mustChangePassword
+          ? '<span class="badge badge-warn">🔑 Provisoire (1ʳᵉ co.)</span>'
+          : '<span class="badge badge-ok">Actif</span>')
       : '<span class="badge badge-neutral">Inactif</span>';
     return `
       <tr>
@@ -4054,15 +4207,6 @@ function setPerempStatut(si, ii, val) {
         });
       }
       addKitToOrderIfMissing(it.nom, prev.nbPerimes || 1, `Périmé sur ${empStr}`);
-      sendReferentAlertEmail(
-        `[Pharmacie CIS Rieumes] Kit périmé signalé sur ${ficheMeta.titre}`,
-        [
-          `Fiche : ${ficheMeta.titre} (${sec.titre})`,
-          `Kit / Sac : ${it.nom}`,
-          `État : Présent à bord (en attente échange) • Périmé — À échanger / commander`,
-          `Vérificateur(s) : ${verificateurs.join(', ')}`
-        ]
-      );
     }
   }
 
@@ -4698,6 +4842,33 @@ function validerFichePDF(forceBypassWarning = false) {
   const driveParentFolder = isVsavFiche ? 'Historique Vérif VSAV' : (meta.id.startsWith('sac') ? 'Historique Vérif Sacs' : 'Autres Documents');
   const driveSubFolder = meta.supportLabel;
 
+  const expiredAlertsForEmail = [];
+  if (typeCtrl === 'MENSUEL') {
+    secs.forEach((sec, si) => {
+      sec.items.forEach((it, ii) => {
+        if (it.isSubTitle || !isKitOrAsuItem(it.nom)) return;
+        const st = (checkStates[currentFicheId] || {})[`${si}_${ii}`] || {};
+        if (st.perempStatut === 'ko') {
+          expiredAlertsForEmail.push(
+            `• ${it.nom} (${sec.titre}) — Qté périmée : ${st.nbPerimes || 1}/${it.qteBase || 1}${st.perempDate ? ` • Exp. ${st.perempDate}` : ''}`
+          );
+        }
+      });
+    });
+  }
+  if (expiredAlertsForEmail.length > 0) {
+    sendReferentAlertEmail(
+      `[Pharmacie CIS Rieumes] ${expiredAlertsForEmail.length} kit(s) périmé(s) sur ${meta.titre}`,
+      [
+        `Fiche validée : ${meta.titre} (${typeCtrl})`,
+        `Date : ${dateVal} • Garde : ${equipe}`,
+        `Vérificateur(s) : ${verificateurs.join(', ')}`,
+        `Éléments marqués périmés à échanger / commander :`,
+        ...expiredAlertsForEmail
+      ]
+    );
+  }
+
   // Remise à zéro de la fiche locale avant envoi réseau pour libérer le poste rapidement
   checkStates[currentFicheId] = {};
   autoDetectControlFromPlanning(false);
@@ -5026,6 +5197,228 @@ function onGuidedSupportChange() {
   detSel.innerHTML = details.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
 }
 
+function swapWithSpecificLot(existingLotId) {
+  if (!pendingGuidedKitId || !existingLotId) return;
+  const stockLot = kitsTracking.find(k => k.id === pendingGuidedKitId);
+  const existingLot = kitsTracking.find(k => k.id === existingLotId);
+  if (!stockLot || !existingLot) return;
+
+  const existingFid = supportToFicheId(existingLot.ficheId || existingLot.emplacement);
+  const isSourceInStock = (existingFid === 'stock_tampon');
+
+  // Cas A : L'utilisateur clique sur un lot déjà en Stock Tampon -> il veut placer le nouveau lot à bord et basculer celui du stock
+  // Cas B : L'utilisateur clique sur un lot déjà à bord (VSAV / Sac) -> échange direct à l'emplacement exact de ce lot
+  if (isSourceInStock) {
+    // Remplacer directement l'ancien lot en Stock Tampon par le nouveau lot réceptionné
+    const wasExp = existingLot.toExchange || getDaysDiff(existingLot.datePeremp) < 0;
+    const oldLotCode = existingLot.lot;
+    const oldLotDate = existingLot.datePeremp;
+
+    if (wasExp && isKitOrAsuItem(existingLot.nom)) {
+      addKitToOrderIfMissing(existingLot.nom, 1, `Périmé remplacé en Stock Tampon (Ancien lot ${oldLotCode}, exp. ${oldLotDate})`);
+    }
+
+    // Retirer 1 unité de l'ancien lot en Stock Tampon
+    if (existingLot.qte > 1) {
+      existingLot.qte -= 1;
+    } else {
+      const idxOld = kitsTracking.findIndex(k => k.id === existingLot.id);
+      if (idxOld !== -1) kitsTracking.splice(idxOld, 1);
+    }
+
+    // Le nouveau lot réceptionné reste en Stock Tampon à sa place (on décrémente si qté > 1 pour permettre d'enchaîner)
+    if (stockLot.qte > 1) {
+      stockLot.qte -= 1;
+      kitsTracking.push({
+        id: 'k_stk_' + Date.now(),
+        nom: stockLot.nom,
+        ficheId: 'stock_tampon',
+        emplacement: 'Stock Tampon',
+        detailEmplacement: existingLot.detailEmplacement || 'Réserve Pharmacie',
+        lot: stockLot.lot,
+        datePeremp: stockLot.datePeremp,
+        qte: 1,
+        toExchange: getDaysDiff(stockLot.datePeremp) < 0
+      });
+      openGuidedPlacementForKit(stockLot);
+    } else {
+      stockLot.detailEmplacement = existingLot.detailEmplacement || 'Réserve Pharmacie';
+      pendingGuidedKitId = null;
+      document.getElementById('guidedPlacementBanner').style.display = 'none';
+      toggleReceptionBox(false);
+    }
+
+    renderFicheSelector();
+    renderChecklist();
+    renderKitsTable();
+    renderCommandes();
+    persistState(true);
+    showToast(`Échange en Stock Tampon effectué : Lot ${stockLot.lot} remplace l'ancien lot ${oldLotCode}.`, 'ok');
+    return;
+  }
+
+  // Cas B : Échange direct avec un lot existant à bord (VSAV / Sac)
+  const targetSupportLabel = ficheIdToSupport(existingFid);
+  const targetDetail = existingLot.detailEmplacement || getDetailedEmplacementsForSupport(existingFid)[0] || '';
+  const wasExpired = existingLot.toExchange || getDaysDiff(existingLot.datePeremp) < 0;
+  const oldLotLabel = wasExpired
+    ? `Réserve Pharmacie (Ancien lot ${targetSupportLabel} — À échanger/commander)`
+    : `Réserve Pharmacie (Retourné depuis ${targetSupportLabel})`;
+
+  if (existingLot.qte > 1) {
+    existingLot.qte -= 1;
+    kitsTracking.push({
+      id: 'k_ret_' + Date.now(),
+      nom: existingLot.nom,
+      ficheId: 'stock_tampon',
+      emplacement: 'Stock Tampon',
+      detailEmplacement: oldLotLabel,
+      lot: existingLot.lot,
+      datePeremp: existingLot.datePeremp,
+      qte: 1,
+      toExchange: wasExpired
+    });
+  } else {
+    existingLot.ficheId = 'stock_tampon';
+    existingLot.emplacement = 'Stock Tampon';
+    existingLot.detailEmplacement = oldLotLabel;
+    existingLot.toExchange = wasExpired;
+  }
+
+  if (wasExpired && isKitOrAsuItem(existingLot.nom)) {
+    addKitToOrderIfMissing(existingLot.nom, 1, `Périmé retourné depuis ${targetSupportLabel} (Lot ${existingLot.lot})`);
+  }
+
+  let placedUnit = stockLot;
+  if (stockLot.qte > 1) {
+    stockLot.qte -= 1;
+    placedUnit = {
+      id: 'k_u_' + Date.now(),
+      nom: stockLot.nom,
+      ficheId: existingFid,
+      emplacement: targetSupportLabel,
+      detailEmplacement: targetDetail,
+      lot: stockLot.lot,
+      datePeremp: stockLot.datePeremp,
+      qte: 1,
+      toExchange: getDaysDiff(stockLot.datePeremp) < 0
+    };
+    kitsTracking.push(placedUnit);
+  } else {
+    stockLot.ficheId = existingFid;
+    stockLot.emplacement = targetSupportLabel;
+    stockLot.detailEmplacement = targetDetail;
+    stockLot.toExchange = getDaysDiff(stockLot.datePeremp) < 0;
+  }
+
+  syncKitWithInventory(placedUnit);
+
+  if (stockLot.qte > 0 && stockLot !== placedUnit) {
+    openGuidedPlacementForKit(stockLot);
+  } else {
+    pendingGuidedKitId = null;
+    document.getElementById('guidedPlacementBanner').style.display = 'none';
+    toggleReceptionBox(false);
+  }
+
+  renderFicheSelector();
+  renderChecklist();
+  renderKitsTable();
+  renderCommandes();
+  persistState(true);
+  showToast(`Échange effectué sur ${targetSupportLabel} (${targetDetail}) : Lot ${placedUnit.lot} en place.`, 'ok');
+}
+
+function updateGuidedExistingPreview() {
+  const infoEl = document.getElementById('gpExistingOnBoardInfo');
+  const swapBtn = document.getElementById('gpSwapBtn');
+  if (!infoEl || !pendingGuidedKitId) return;
+  const stockLot = kitsTracking.find(k => k.id === pendingGuidedKitId);
+  if (!stockLot) return;
+
+  const targetFid = document.getElementById('gpSupportSelect').value;
+  const targetDetail = document.getElementById('gpDetailSelect').value;
+  const targetSupportLabel = ficheIdToSupport(targetFid);
+
+  const matchingBoardLots = kitsTracking.filter(k =>
+    k.id !== stockLot.id &&
+    supportToFicheId(k.ficheId || k.emplacement) === targetFid &&
+    areKitNamesCompatible(k.nom, stockLot.nom)
+  );
+  const exactLot = matchingBoardLots.find(k => (k.detailEmplacement || '').toLowerCase() === (targetDetail || '').toLowerCase())
+    || matchingBoardLots[0]
+    || null;
+
+  if (swapBtn) {
+    if (exactLot) {
+      swapBtn.disabled = false;
+      swapBtn.style.opacity = '1';
+      swapBtn.textContent = `🔄 Échanger avec lot ${exactLot.lot}`;
+    } else {
+      swapBtn.disabled = true;
+      swapBtn.style.opacity = '0.55';
+      swapBtn.textContent = '🔄 Aucun lot en place à échanger';
+    }
+  }
+
+  // Lister tous les lots similaires déjà suivis (véhicules/sacs + stock tampon)
+  const similarLots = kitsTracking.filter(k =>
+    k.id !== stockLot.id &&
+    areKitNamesCompatible(k.nom, stockLot.nom)
+  ).sort((a, b) => {
+    const aStock = supportToFicheId(a.ficheId || a.emplacement) === 'stock_tampon' ? 1 : 0;
+    const bStock = supportToFicheId(b.ficheId || b.emplacement) === 'stock_tampon' ? 1 : 0;
+    if (aStock !== bStock) return aStock - bStock;
+    return getDaysDiff(a.datePeremp) - getDaysDiff(b.datePeremp);
+  });
+
+  if (similarLots.length === 0) {
+    infoEl.style.background = '#f8fafc';
+    infoEl.style.borderColor = '#cbd5e1';
+    infoEl.style.color = '#475569';
+    infoEl.innerHTML = `ℹ️ Aucun autre lot de <strong>${escapeHtml(stockLot.nom)}</strong> suivi pour l'instant.`;
+    return;
+  }
+
+  const soonThreshold = Math.max(1, parseInt(cloudConfig.alertDaysBefore, 10) || 60);
+  const rowsHtml = similarLots.map(sl => {
+    const slFid = supportToFicheId(sl.ficheId || sl.emplacement);
+    const isStock = slFid === 'stock_tampon';
+    const locLabel = isStock ? '📦 Stock Tampon' : `🚒 ${formatKitFullLocation(sl)}`;
+    const days = getDaysDiff(sl.datePeremp);
+    const isExp = sl.toExchange || days < 0;
+    let stBadge = `<span class="badge badge-ok" style="font-size:0.7rem;">🟢 Valide (${days} j)</span>`;
+    if (isExp) {
+      stBadge = `<span class="badge badge-danger" style="font-size:0.7rem;">🔴 Périmé (${days < 0 ? '-' + Math.abs(days) + ' j' : 'À échanger'})</span>`;
+    } else if (days <= soonThreshold) {
+      stBadge = `<span class="badge badge-warn" style="font-size:0.7rem;">🟠 Proche (${days} j)</span>`;
+    }
+
+    const actionBtn = isStock
+      ? `<button type="button" class="btn btn-warn btn-sm" style="min-height:28px; padding:2px 8px; font-size:0.74rem;" onclick="swapWithSpecificLot('${sl.id}')">🔄 Échanger avec ce stock</button>`
+      : `<button type="button" class="btn btn-primary btn-sm" style="min-height:28px; padding:2px 8px; font-size:0.74rem;" onclick="swapWithSpecificLot('${sl.id}')">🔄 Faire l'échange</button>`;
+
+    return `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:6px 8px; background:#fff; border:1px solid #dbeafe; border-radius:8px; margin-top:5px;">
+        <div style="font-size:0.8rem; color:var(--text);">
+          <strong>${escapeHtml(locLabel)}</strong>
+          <span style="color:var(--muted);"> • Lot <strong>${escapeHtml(sl.lot)}</strong> • Qté ${sl.qte} • Exp. ${escapeHtml(sl.datePeremp || '-')}</span>
+          ${stBadge}
+        </div>
+        ${actionBtn}
+      </div>
+    `;
+  }).join('');
+
+  infoEl.style.background = '#eff6ff';
+  infoEl.style.borderColor = '#93c5fd';
+  infoEl.style.color = '#1e3a8a';
+  infoEl.innerHTML = `
+    <div style="font-size:0.82rem; font-weight:700;">📋 Lots similaires déjà suivis (${similarLots.length}) :</div>
+    ${rowsHtml}
+  `;
+}
+
 function openGuidedPlacementForKit(kitObj) {
   pendingGuidedKitId = kitObj.id;
   const suggestion = findDefaultPlacementForItem(kitObj.nom);
@@ -5042,16 +5435,19 @@ function openGuidedPlacementForKit(kitObj) {
     detSel.value = suggestion.detailEmplacement;
   }
 
-  document.getElementById('gpLotSummary').textContent = `${kitObj.nom} (Lot ${kitObj.lot}, exp. ${kitObj.datePeremp}, qté ${kitObj.qte})`;
+  document.getElementById('gpLotSummary').textContent = `${kitObj.nom} • Lot ${kitObj.lot} (exp. ${kitObj.datePeremp}, qté ${kitObj.qte})`;
   document.getElementById('gpSuggestedText').textContent = suggestion
-    ? `Rangement habituel détecté : ${suggestion.reason}. Voulez-vous le placer ou faire l'échange ?`
-    : `Choisissez un support et un rangement si vous souhaitez le placer ou faire l'échange avec un lot en place.`;
+    ? `Rangement habituel : ${suggestion.reason}. Choisissez l'action à appliquer :`
+    : `Sélectionnez l'engin et le rangement, puis choisissez l'action ci-dessous :`;
   document.getElementById('guidedPlacementBanner').style.display = 'block';
+  updateGuidedExistingPreview();
 }
 
 function dismissGuidedPlacement() {
   pendingGuidedKitId = null;
   document.getElementById('guidedPlacementBanner').style.display = 'none';
+  toggleReceptionBox(false);
+  showToast('Lot conservé en Stock Tampon.', 'ok');
 }
 
 function applyGuidedPlacement(doSwap) {
@@ -5060,21 +5456,28 @@ function applyGuidedPlacement(doSwap) {
   if (!stockLot) return;
 
   const targetFid = document.getElementById('gpSupportSelect').value;
-  const targetDetail = document.getElementById('gpDetailSelect').value;
+  let targetDetail = document.getElementById('gpDetailSelect').value;
   const targetSupportLabel = ficheIdToSupport(targetFid);
 
   // Trouver les lots existants sur ce support pour ce même kit/sac (priorité au rangement cible)
   const matchingBoardLots = kitsTracking.filter(k =>
     k.id !== stockLot.id &&
     supportToFicheId(k.ficheId || k.emplacement) === targetFid &&
-    String(k.nom || '').trim().toLowerCase() === String(stockLot.nom || '').trim().toLowerCase()
+    areKitNamesCompatible(k.nom, stockLot.nom)
   );
   const existingBoardLot = matchingBoardLots.find(k => (k.detailEmplacement || '').toLowerCase() === (targetDetail || '').toLowerCase())
     || matchingBoardLots[0]
     || null;
 
-  if (doSwap && existingBoardLot) {
-    // Renvoyer l'ancien lot (ou 1 unité s'il est groupé) dans le Stock Tampon
+  if (doSwap) {
+    if (!existingBoardLot) {
+      showToast('Aucun lot en place à échanger sur ce support.', 'warn');
+      return;
+    }
+    // Conserver exactement le rangement où se trouvait l'ancien lot
+    if (existingBoardLot.detailEmplacement) {
+      targetDetail = existingBoardLot.detailEmplacement;
+    }
     const wasExpired = existingBoardLot.toExchange || getDaysDiff(existingBoardLot.datePeremp) < 0;
     const oldLotLabel = wasExpired
       ? `Réserve Pharmacie (Ancien lot ${targetSupportLabel} — À échanger/commander)`
@@ -5131,11 +5534,11 @@ function applyGuidedPlacement(doSwap) {
   syncKitWithInventory(placedUnit);
 
   if (stockLot.qte > 0 && stockLot !== placedUnit) {
-    // Garder l'encadré ouvert sur le reliquat en Stock Tampon pour enchaîner l'affectation unitaire suivante si besoin
     openGuidedPlacementForKit(stockLot);
   } else {
     pendingGuidedKitId = null;
     document.getElementById('guidedPlacementBanner').style.display = 'none';
+    toggleReceptionBox(false);
   }
 
   renderFicheSelector();
@@ -5143,6 +5546,7 @@ function applyGuidedPlacement(doSwap) {
   renderKitsTable();
   renderCommandes();
   persistState(true);
+  showToast(doSwap ? `Échange effectué sur ${targetSupportLabel} (${targetDetail}).` : `Lot placé sur ${targetSupportLabel} (${targetDetail}).`, 'ok');
 }
 
 function addKitLot() {
@@ -5271,42 +5675,59 @@ function setExchangeMode(mode) {
   }
 }
 
+function toggleReceptionBox(forceState = null) {
+  const panel = document.getElementById('receptionLotPanel');
+  const btn = document.getElementById('toggleReceptionBoxBtn');
+  if (!panel) return;
+  const nextOpen = (forceState !== null) ? !!forceState : (panel.style.display === 'none');
+  panel.style.display = nextOpen ? 'block' : 'none';
+  if (btn) btn.textContent = nextOpen ? '▲ Fermer réception' : '➕ Réceptionner un lot';
+  if (nextOpen) document.getElementById('newKitNom')?.focus();
+}
+
+function setExchangeMode(mode) {
+  const sp = document.getElementById('exchStockPanel');
+  const np = document.getElementById('exchNewPanel');
+  if (sp) sp.style.display = 'block';
+  if (np) np.style.display = 'block';
+}
+
 function openKitLotExchange(id) {
   const kit = kitsTracking.find(k => k.id === id);
   if (!kit) return;
   exchangingKitId = id;
-  document.getElementById('exchKitTitle').textContent = `${kit.nom} (${formatKitFullLocation(kit)}) — Lot actuel : ${kit.lot}`;
+  document.getElementById('exchKitTitle').textContent = `${kit.nom} (${formatKitFullLocation(kit)})`;
 
   const sel = document.getElementById('exchStockLotSelect');
   const hint = document.getElementById('exchStockHint');
+  const sp = document.getElementById('exchStockPanel');
   const availableLots = kitsTracking.filter(sl =>
     sl.id !== kit.id &&
     supportToFicheId(sl.ficheId || sl.emplacement) === 'stock_tampon' &&
-    sl.nom.trim().toLowerCase() === kit.nom.trim().toLowerCase() &&
+    areKitNamesCompatible(sl.nom, kit.nom) &&
     sl.qte > 0
   );
 
   if (availableLots.length > 0) {
+    if (sp) sp.style.display = 'block';
     sel.innerHTML = availableLots.map(sl =>
-      `<option value="${sl.id}">Lot ${escapeHtml(sl.lot)} • Exp : ${escapeHtml(sl.datePeremp)} (${sl.qte} dispo en Stock Tampon)</option>`
+      `<option value="${sl.id}">Lot ${escapeHtml(sl.lot)} • Exp : ${escapeHtml(sl.datePeremp)} (${sl.qte} dispo)</option>`
     ).join('');
     sel.disabled = false;
     document.getElementById('exchStockQte').value = '1';
-    hint.textContent = `${availableLots.length} lot(s) disponible(s) en Stock Tampon pour "${kit.nom}".`;
+    hint.textContent = `${availableLots.length} lot(s) en stock`;
     hint.style.color = '#15803d';
-    setExchangeMode('stock');
   } else {
-    sel.innerHTML = `<option value="">Aucun lot en Stock Tampon pour "${escapeHtml(kit.nom)}"</option>`;
+    if (sp) sp.style.display = 'none';
+    sel.innerHTML = '';
     sel.disabled = true;
-    hint.textContent = 'Aucun lot disponible en Stock Tampon pour ce kit : passez sur "Créer un nouveau lot".';
-    hint.style.color = '#b45309';
-    setExchangeMode('new');
   }
 
   document.getElementById('exchNewLot').value = '';
   document.getElementById('exchNewDate').value = '';
   document.getElementById('exchNewQte').value = String(kit.qte || 1);
   document.getElementById('kitExchangeModalBox').style.display = 'block';
+  document.getElementById('kitExchangeModalBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 function cancelKitLotExchange() {
@@ -5335,6 +5756,7 @@ function confirmExchangeFromStockTampon() {
   targetKit.datePeremp = sourceLot.datePeremp;
   targetKit.qte = qteTake;
   targetKit.toExchange = false;
+  targetKit.manualErrorFlag = false;
   syncKitWithInventory(targetKit);
 
   if (sourceLot.qte > qteTake) {
@@ -5348,6 +5770,7 @@ function confirmExchangeFromStockTampon() {
   document.getElementById('kitExchangeModalBox').style.display = 'none';
   renderKitsTable();
   persistState(true);
+  showToast('Lot remplacé depuis le Stock Tampon.', 'ok');
 }
 
 function confirmKitLotExchange() {
@@ -5365,11 +5788,13 @@ function confirmKitLotExchange() {
   kit.datePeremp = nextDate;
   kit.qte = nextQte;
   kit.toExchange = false;
+  kit.manualErrorFlag = false;
   syncKitWithInventory(kit);
   exchangingKitId = null;
   document.getElementById('kitExchangeModalBox').style.display = 'none';
   renderKitsTable();
   persistState(true);
+  showToast('Nouveau lot enregistré.', 'ok');
 }
 
 function deleteKitLot(id) {
@@ -5410,16 +5835,16 @@ function renderKitsTable() {
   const kpiRow = document.getElementById('kitsKpiRow');
   if (kpiRow) {
     kpiRow.innerHTML = `
-      <div class="kpi-box" style="border-left:5px solid var(--danger);">
-        <span style="font-size:0.78rem; color:var(--muted); font-weight:700;">🔴 PÉRIMÉS — À ÉCHANGER</span>
+      <div class="kpi-box" style="border-left:5px solid var(--danger); cursor:pointer;" onclick="document.getElementById('filterKitStatut').value='expired'; renderKitsTable();">
+        <span style="font-size:0.76rem; color:var(--muted); font-weight:700;">🔴 PÉRIMÉS — À ÉCHANGER</span>
         <strong style="color:var(--danger);">${expiredCount}</strong>
       </div>
-      <div class="kpi-box" style="border-left:5px solid #d97706;">
-        <span style="font-size:0.78rem; color:var(--muted); font-weight:700;">🟠 ÉCHÉANCE &le; ${soonThreshold} JOURS</span>
+      <div class="kpi-box" style="border-left:5px solid #d97706; cursor:pointer;" onclick="document.getElementById('filterKitStatut').value='soon'; renderKitsTable();">
+        <span style="font-size:0.76rem; color:var(--muted); font-weight:700;">🟠 ÉCHÉANCE &le; ${soonThreshold} J</span>
         <strong style="color:#b45309;">${soonCount}</strong>
       </div>
-      <div class="kpi-box" style="border-left:5px solid var(--ok);">
-        <span style="font-size:0.78rem; color:var(--muted); font-weight:700;">🟢 VALIDES (&gt; ${soonThreshold} JOURS)</span>
+      <div class="kpi-box" style="border-left:5px solid var(--ok); cursor:pointer;" onclick="document.getElementById('filterKitStatut').value='ok'; renderKitsTable();">
+        <span style="font-size:0.76rem; color:var(--muted); font-weight:700;">🟢 VALIDES</span>
         <strong style="color:var(--ok);">${okCount}</strong>
       </div>
     `;
@@ -5436,24 +5861,24 @@ function renderKitsTable() {
   const tbody = document.getElementById('kitsTbody');
   if (!tbody) return;
   if (filtered.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--muted);">Aucun lot correspondant.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--muted);">Aucun lot correspondant.</td></tr>';
     return;
   }
 
   const supports = getSupportsOptions();
 
   tbody.innerHTML = filtered.map(k => {
+    const daysTxt = k.days < 0 ? `-${Math.abs(k.days)} j` : `${k.days} j`;
     let rowCls = 'row-valid';
-    let badge = '<span class="badge badge-ok">VALIDE</span>';
+    let badge = `<span class="badge badge-ok">🟢 Valide (${daysTxt})</span>`;
     if (k.isExpiredOrExchange) {
       rowCls = 'row-expired';
-      badge = '<span class="badge badge-danger">Périmé — À échanger</span>';
+      badge = `<span class="badge badge-danger">🔴 À échanger (${daysTxt})</span>`;
     } else if (k.cat === 'soon') {
       rowCls = 'row-soon';
-      badge = `<span class="badge badge-warn">Échéance &le; ${soonThreshold}j</span>`;
+      badge = `<span class="badge badge-warn">🟠 Proche (${daysTxt})</span>`;
     }
 
-    const daysTxt = k.days < 0 ? `Dépassé de ${Math.abs(k.days)} j` : `${k.days} jour(s)`;
     const curSupportId = supportToFicheId(k.ficheId || k.emplacement);
     const detailList = getDetailedEmplacementsForSupport(curSupportId);
     const curDetail = k.detailEmplacement && detailList.includes(k.detailEmplacement)
@@ -5464,20 +5889,23 @@ function renderKitsTable() {
       <tr class="${rowCls}">
         <td>${badge}</td>
         <td><strong>${escapeHtml(k.nom)}</strong></td>
-        <td style="min-width:190px;">
-          <select style="padding:4px 6px; font-size:0.78rem; min-height:32px; margin-bottom:4px;" onchange="updateKitLocation('${k.id}', this.value, null)">
+        <td style="min-width:175px;">
+          <select style="padding:4px 6px; font-size:0.78rem; min-height:30px; margin-bottom:4px;" onchange="updateKitLocation('${k.id}', this.value, null)">
             ${supports.map(s => `<option value="${escapeHtml(s.id)}" ${s.id === curSupportId ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('')}
           </select>
-          <select style="padding:4px 6px; font-size:0.76rem; min-height:32px;" onchange="updateKitLocation('${k.id}', null, this.value)">
+          <select style="padding:4px 6px; font-size:0.75rem; min-height:30px;" onchange="updateKitLocation('${k.id}', null, this.value)">
             ${detailList.map(d => `<option value="${escapeHtml(d)}" ${d === curDetail ? 'selected' : ''}>${escapeHtml(d)}</option>`).join('')}
           </select>
         </td>
-        <td><input type="text" value="${escapeHtml(k.lot || '')}" style="width:110px; padding:4px 6px; min-height:34px;" onchange="updateKitField('${k.id}','lot',this.value)" /></td>
-        <td><input type="number" min="0" value="${k.qte}" style="width:64px; padding:4px 6px; min-height:34px;" onchange="updateKitField('${k.id}','qte',this.value)" /></td>
-        <td><input type="date" value="${k.datePeremp || ''}" style="padding:4px 6px; min-height:34px;" onchange="updateKitField('${k.id}','datePeremp',this.value)" /></td>
-        <td><strong>${daysTxt}</strong></td>
+        <td>
+          <div style="display:flex; gap:4px; align-items:center;">
+            <input type="text" value="${escapeHtml(k.lot || '')}" style="width:96px; padding:4px 6px; min-height:32px;" onchange="updateKitField('${k.id}','lot',this.value)" title="N° de lot" />
+            <input type="number" min="0" value="${k.qte}" style="width:54px; padding:4px 6px; min-height:32px;" onchange="updateKitField('${k.id}','qte',this.value)" title="Quantité" />
+          </div>
+        </td>
+        <td><input type="date" value="${k.datePeremp || ''}" style="padding:4px 6px; min-height:32px;" onchange="updateKitField('${k.id}','datePeremp',this.value)" /></td>
         <td style="white-space:nowrap;">
-          <button class="btn btn-outline btn-sm" onclick="openKitLotExchange('${k.id}')">🔄 Échanger lot</button>
+          <button class="btn ${k.isExpiredOrExchange ? 'btn-primary' : 'btn-outline'} btn-sm" onclick="openKitLotExchange('${k.id}')">🔄 Échanger</button>
           <button class="btn btn-outline btn-sm" onclick="deleteKitLot('${k.id}')" title="Supprimer">🗑️</button>
         </td>
       </tr>
